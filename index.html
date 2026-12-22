@@ -32,10 +32,20 @@
   if (!key) {
     document.getElementById('msg').textContent = '🔒 請用店家提供的完整網址打開（結尾有 #k=…）';
   } else {
-    var f = document.createElement('iframe');
-    f.src = GAS_URL + '?k=' + key;
-    f.onload = function(){ var x = document.getElementById('msg'); if (x) x.remove(); };
-    document.body.appendChild(f);
+    // 用「不帶登入資訊」的方式向 Apps Script 拿管理頁，手機登入多個 Google 帳號也不會被擋
+    fetch(GAS_URL, { method: 'POST', credentials: 'omit', body: JSON.stringify({ k: key, fn: 'page' }) })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (!r.ok) throw new Error(r.error);
+        var html = r.data.replace('<head>', '<head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">' +
+          '<title>艾利萊 預購中心</title><meta name="robots" content="noindex, nofollow">' +
+          '<script>window.ALILAI_API=' + JSON.stringify(GAS_URL) + '<\/script>');
+        if (html === r.data) html = '<script>window.ALILAI_API=' + JSON.stringify(GAS_URL) + '<\/script>' + html;
+        document.open(); document.write(html); document.close();
+      })
+      .catch(function (e) {
+        document.getElementById('msg').textContent = '❗ 打不開：' + e.message + '　請重新整理，或請店家確認通行碼／部署設定';
+      });
   }
 </script>
 </body>
